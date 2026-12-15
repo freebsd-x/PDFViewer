@@ -117,6 +117,7 @@ int main(int argc, char** argv) {
             }
         });
     prev_btn->setFixedSize(28.0f, 28.0f);
+    prev_btn->setAccessibilityLabel("Previous page");   // (a screen reader can't say "◀")
     prev_btn->setBackgroundColor(Color{0.22f, 0.22f, 0.22f, 1.0f});
 
     auto next_btn = std::make_shared<ButtonWidget>("▶",
@@ -127,6 +128,7 @@ int main(int argc, char** argv) {
             }
         });
     next_btn->setFixedSize(28.0f, 28.0f);
+    next_btn->setAccessibilityLabel("Next page");
     next_btn->setBackgroundColor(Color{0.22f, 0.22f, 0.22f, 1.0f});
 
     // Zoom
@@ -149,6 +151,7 @@ int main(int argc, char** argv) {
             }
         });
     zoom_out_btn->setFixedSize(26.0f, 28.0f);
+    zoom_out_btn->setAccessibilityLabel("Zoom out");
     zoom_out_btn->setBackgroundColor(Color{0.22f, 0.22f, 0.22f, 1.0f});
 
     auto zoom_in_btn = std::make_shared<ButtonWidget>("+",
@@ -163,6 +166,7 @@ int main(int argc, char** argv) {
             }
         });
     zoom_in_btn->setFixedSize(26.0f, 28.0f);
+    zoom_in_btn->setAccessibilityLabel("Zoom in");
     zoom_in_btn->setBackgroundColor(Color{0.22f, 0.22f, 0.22f, 1.0f});
 
     // Search
@@ -193,6 +197,7 @@ int main(int argc, char** argv) {
             if (*render_page) (*render_page)();
         });
     match_prev_btn->setFixedSize(24.0f, 28.0f);
+    match_prev_btn->setAccessibilityLabel("Previous match");
     match_prev_btn->setBackgroundColor(Color{0.22f, 0.22f, 0.22f, 1.0f});
 
     auto match_next_btn = std::make_shared<ButtonWidget>("▼",
@@ -207,6 +212,7 @@ int main(int argc, char** argv) {
             if (*render_page) (*render_page)();
         });
     match_next_btn->setFixedSize(24.0f, 28.0f);
+    match_next_btn->setAccessibilityLabel("Next match");
     match_next_btn->setBackgroundColor(Color{0.22f, 0.22f, 0.22f, 1.0f});
 
     // ── Toolbar ───────────────────────────────────────────────────────────────
