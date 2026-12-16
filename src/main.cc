@@ -13,6 +13,7 @@
 //   • Opens via --open <path> (before Capsicum sandbox), positional arg, or Open…
 
 #include "xkit/widget.h"
+#include "xkit/app_settings.h"
 #include "xkit/application.h"
 #include "xkit/xbus_client.h"
 #include "xkit/file_dialog.h"
@@ -22,6 +23,7 @@
 #include <poppler/cpp/poppler-page.h>
 #include <poppler/cpp/poppler-page-renderer.h>
 #include <poppler/cpp/poppler-image.h>
+#include <cmath>
 #include <memory>
 #include <string>
 #include <vector>
@@ -139,15 +141,17 @@ int main(int argc, char** argv) {
     zoom_lbl->setColor(Color{0.85f, 0.85f, 0.85f, 1.0f});
     zoom_lbl->setFixedSize(40.0f, 0.0f);
 
+    auto show_zoom = [zoom_idx, zoom_lbl, render_page]() {
+        zoom_lbl->setText(std::to_string(static_cast<int>(kZoomLevels[*zoom_idx] * 100)) + "%");
+        if (*render_page) (*render_page)();
+    };
+
     auto zoom_out_btn = std::make_shared<ButtonWidget>("−",
-        [zoom_idx, zoom_lbl, render_page]() {
+        [zoom_idx, zoom_lbl, show_zoom]() {
             if (*zoom_idx > 0) {
                 --(*zoom_idx);
-                char buf[8];
-                std::snprintf(buf, sizeof(buf), "%d%%",
-                    static_cast<int>(kZoomLevels[*zoom_idx] * 100));
-                zoom_lbl->setText(buf);
-                if (*render_page) (*render_page)();
+                show_zoom();
+                AppSettings::save("zoom", zoom_lbl->text());
             }
         });
     zoom_out_btn->setFixedSize(26.0f, 28.0f);
@@ -155,14 +159,11 @@ int main(int argc, char** argv) {
     zoom_out_btn->setBackgroundColor(Color{0.22f, 0.22f, 0.22f, 1.0f});
 
     auto zoom_in_btn = std::make_shared<ButtonWidget>("+",
-        [zoom_idx, zoom_lbl, render_page]() {
+        [zoom_idx, zoom_lbl, show_zoom]() {
             if (*zoom_idx < kZoomCount - 1) {
                 ++(*zoom_idx);
-                char buf[8];
-                std::snprintf(buf, sizeof(buf), "%d%%",
-                    static_cast<int>(kZoomLevels[*zoom_idx] * 100));
-                zoom_lbl->setText(buf);
-                if (*render_page) (*render_page)();
+                show_zoom();
+                AppSettings::save("zoom", zoom_lbl->text());
             }
         });
     zoom_in_btn->setFixedSize(26.0f, 28.0f);
@@ -387,5 +388,13 @@ int main(int argc, char** argv) {
 
             // ── Initial render ────────────────────────────────────────────────
             if (*render_page) (*render_page)();
+            AppSettings::load("zoom", [zoom_idx, show_zoom](const std::string& kept) {
+                for (int i = 0; i < kZoomCount; ++i)
+                    if (i != *zoom_idx && static_cast<int>(kZoomLevels[i] * 100) == std::atoi(kept.c_str())) {
+                        *zoom_idx = i;
+                        show_zoom();
+                        return;
+                    }
+            });
         });
 }
