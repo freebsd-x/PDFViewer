@@ -284,6 +284,7 @@ int main(int argc, char** argv) {
     // ── Root ──────────────────────────────────────────────────────────────────
     auto root_col = std::make_shared<FlexColumn>();
     root_col->setBackgroundColor(Color{0.10f, 0.10f, 0.10f, 1.0f});
+    root_col->setCrossAxisAlignment(CrossAxisAlignment::Stretch);
     root_col->addChild(toolbar);
     root_col->addChild(std::make_shared<DividerWidget>(1.0f));
     root_col->addChild(scroll);
