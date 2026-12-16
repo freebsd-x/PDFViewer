@@ -18,6 +18,7 @@
 #include "xkit/xbus_client.h"
 #include "xkit/file_dialog.h"
 #include "xkit/media_file.h"
+#include "xkit/print.h"
 #include "shared/protocol.h"
 #include <poppler/cpp/poppler-document.h>
 #include <poppler/cpp/poppler-page.h>
@@ -31,6 +32,7 @@
 #include <cstdlib>
 #include <functional>
 #include <algorithm>
+#include <fcntl.h>
 
 using namespace fbx::xkit;
 using namespace fbx::xrender;
@@ -64,6 +66,32 @@ static std::string basename(const std::string& path) {
     return (p == std::string::npos) ? path : path.substr(p + 1);
 }
 
+// The pages chosen, as pictures (nothing here can take a PDF apart): for "Save as PDF" of
+// only some of them. Each keeps its own size.
+static std::string somePages(poppler::document& doc, const std::string& title, PrintRange range, std::string& error) {
+    const int first = std::max(1, range.from), last = std::min(doc.pages(), range.to);
+    if (first > last) { error = "it has only " + std::to_string(doc.pages()) + " pages"; return {}; }
+    if (last - first >= 50) { error = "at most 50 pages can be picked out; choose All instead"; return {}; }
+    PdfWriter pdf;
+    poppler::page_renderer renderer;
+    renderer.set_render_hint(poppler::page_renderer::text_antialiasing, true);
+    renderer.set_render_hint(poppler::page_renderer::antialiasing, true);
+    for (int n = first; n <= last; ++n) {
+        std::unique_ptr<poppler::page> page(doc.create_page(n - 1));
+        if (!page) { error = "page " + std::to_string(n) + " couldn't be read"; return {}; }
+        const poppler::rectf box = page->page_rect();
+        const double inches = std::max(box.width(), box.height()) / 72.0;
+        const double dpi = std::min(200.0, 6000.0 / std::max(1.0, inches));     // (a poster)
+        const poppler::image img = renderer.render_page(page.get(), dpi, dpi);
+        if (!img.is_valid()) { error = "page " + std::to_string(n) + " couldn't be drawn"; return {}; }
+        const auto rgba = bgraToRgba(img.const_data(), img.width(), img.height(), img.bytes_per_row());
+        const float w = static_cast<float>(img.width() * 72.0 / dpi), h = static_cast<float>(img.height() * 72.0 / dpi);
+        pdf.newPage(w, h);
+        pdf.picture(0, 0, w, h, rgba.data(), static_cast<uint32_t>(img.width()), static_cast<uint32_t>(img.height()));
+    }
+    return pdf.finish(title);
+}
+
 // ── App ───────────────────────────────────────────────────────────────────────
 
 int main(int argc, char** argv) {
@@ -79,11 +107,23 @@ int main(int argc, char** argv) {
 
     // Load document before XApplication::Run (which calls cap_enter).
     auto doc = std::make_shared<std::unique_ptr<poppler::document>>();
+    auto doc_bytes = std::make_shared<std::shared_ptr<const std::string>>();   // the file as it is: what's printed
     int n_pages = 0;
     if (!open_path.empty()) {
-        doc->reset(poppler::document::load_from_file(open_path));
-        if (*doc) n_pages = (*doc)->pages();
+        std::string bytes;
+        if (const int fd = ::open(open_path.c_str(), O_RDONLY | O_CLOEXEC); fd >= 0) {
+            if (readAllFd(fd, bytes)) {
+                poppler::byte_array data(bytes.begin(), bytes.end());
+                doc->reset(poppler::document::load_from_data(&data));
+            }
+            ::close(fd);
+        }
+        if (*doc) {
+            n_pages = (*doc)->pages();
+            *doc_bytes = std::make_shared<const std::string>(std::move(bytes));
+        }
     }
+    auto doc_name = std::make_shared<std::string>(basename(open_path));
 
     // ── Shared state ─────────────────────────────────────────────────────────
     auto current_page  = std::make_shared<int>(0);
@@ -242,6 +282,8 @@ int main(int argc, char** argv) {
                 }
                 // (load_from_data takes over `data`; a bad file left the open one alone)
                 *doc = std::move(opened);
+                *doc_bytes = std::make_shared<const std::string>(std::move(bytes));
+                *doc_name = basename(p.path);
                 *doc_ptr = doc->get();
                 *total_pages = (*doc)->pages();
                 *current_page = 0;
@@ -251,6 +293,17 @@ int main(int argc, char** argv) {
             });
         });
 
+    auto print = [doc, doc_bytes, doc_name, total_pages]() {
+        if (!*doc || !*doc_bytes || *total_pages <= 0) return;
+        Print::document(*doc_name, {.pages = *total_pages, .own_pages = true},
+            [doc, bytes = *doc_bytes, doc_bytes, name = *doc_name](const Print::Job& job, std::string& error) -> std::string {
+                if (!job.save || job.range.from <= 0) return *bytes;       // (a printer picks them out itself)
+                if (*doc_bytes != bytes) { error = "another document has been opened"; return {}; }
+                return somePages(**doc, name, job.range, error);
+            });
+    };
+    auto print_btn = std::make_shared<ButtonWidget>("Print", print);
+
     auto toolbar = std::make_shared<FlexRow>();
     toolbar->setFixedSize(0.0f, 44.0f);
     toolbar->setPadding(6.0f);
@@ -258,6 +311,7 @@ int main(int argc, char** argv) {
     toolbar->setBackgroundColor(Color{0.14f, 0.14f, 0.14f, 1.0f});
     toolbar->setCrossAxisAlignment(CrossAxisAlignment::Center);
     toolbar->addChild(open_btn);
+    toolbar->addChild(print_btn);
     toolbar->addChild(fname_lbl);
     toolbar->addChild(div_w(1.0f));
     toolbar->addChild(prev_btn);
@@ -295,6 +349,11 @@ int main(int argc, char** argv) {
     return XApplication::Run(root, "/tmp/freebsdx.sock", false, false,
         [=](XBusClient& xbus) {
             XApplication::setTitle("PDF Viewer");
+            XApplication::setOnShortcut([print](const InputMessage& e) {
+                if (!Print::isShortcut(static_cast<int>(e.type_), e.value_a_, e.value_b_, static_cast<int>(e.modifiers_))) return false;
+                print();
+                return true;
+            });
 
             // ── render_page ───────────────────────────────────────────────────
             *render_page = [=]() {
