@@ -325,27 +325,33 @@ int main(int argc, char** argv) {
                 std::unique_ptr<poppler::page> page(d->create_page(pg));
                 if (!page) return;
 
-                poppler::page_renderer renderer;
-                renderer.set_render_hint(
-                    static_cast<poppler::page_renderer::render_hint>(
-                        poppler::page_renderer::text_antialiasing |
-                        poppler::page_renderer::antialiasing), true);
+                // Its size in points (1/72 inch), lying on its side if it's turned, in whole
+                // pixels as it's drawn.
+                const poppler::rectf box = page->page_rect();
+                const auto turned = page->orientation();
+                const bool sideways = turned == poppler::page::landscape || turned == poppler::page::seascape;
+                const float w = std::round(static_cast<float>(sideways ? box.height() : box.width()) * dpi / 72.0f);
+                const float h = std::round(static_cast<float>(sideways ? box.width() : box.height()) * dpi / 72.0f);
+                if (!(w >= 1.0f && h >= 1.0f)) return;
 
-                poppler::image img = renderer.render_page(page.get(), dpi, dpi);
-                if (!img.is_valid()) return;
-
-                int pw = img.width();
-                int ph = img.height();
-                std::vector<uint8_t> rgba = bgraToRgba(img.data(), pw, ph,
-                                                       img.bytes_per_row());
-
-                auto img_widget = std::make_shared<ImageWidget>(
-                    std::move(rgba),
-                    static_cast<uint32_t>(pw),
-                    static_cast<uint32_t>(ph));
-                img_widget->setFixedSize(static_cast<float>(pw),
-                                        static_cast<float>(ph));
-                page_content->addChild(img_widget);
+                // Drawn at the display's scale, and again when that changes.
+                page_content->addChild(std::make_shared<ImageWidget>(w, h,
+                    [doc_ptr, pg, d, dpi](float scale, std::vector<uint8_t>& rgba, uint32_t& pw, uint32_t& ph) {
+                        if (*doc_ptr != d) return false;   // (another document since)
+                        std::unique_ptr<poppler::page> at(d->create_page(pg));
+                        if (!at) return false;
+                        poppler::page_renderer renderer;
+                        renderer.set_render_hint(
+                            static_cast<poppler::page_renderer::render_hint>(
+                                poppler::page_renderer::text_antialiasing |
+                                poppler::page_renderer::antialiasing), true);
+                        const poppler::image img = renderer.render_page(at.get(), dpi * scale, dpi * scale);
+                        if (!img.is_valid()) return false;
+                        rgba = bgraToRgba(img.const_data(), img.width(), img.height(), img.bytes_per_row());
+                        pw = static_cast<uint32_t>(img.width());
+                        ph = static_cast<uint32_t>(img.height());
+                        return true;
+                    }));
             };
 
             // ── run_search ────────────────────────────────────────────────────
