@@ -129,5 +129,9 @@ void pdf::keepSystemFonts() {
     // them with the last: so one, empty, is kept open.
     static const char kEmpty[] = "%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[]/Count 0>>endobj\n"
                                  "trailer<</Root 1 0 R>>\n%%EOF\n";
+    // A page's text goes through the system's character sets, read from the disk the first
+    // time and kept after that. Not read before the sandbox, every page's text was empty:
+    // nothing was found, and nothing copied.
+    (void)poppler::ustring::from_utf8("a").to_utf8();
     [[maybe_unused]] static auto* kept = poppler::document::load_from_raw_data(kEmpty, sizeof(kEmpty) - 1);
 }

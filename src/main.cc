@@ -661,10 +661,6 @@ void App::start(XBusClient& bus, const std::string& first) {
         for (size_t at = 0; at + 8 <= v.size(); at += 9)
             if (const std::string k = "at." + v.substr(at, 8); std::find(recent_.begin(), recent_.end(), k) == recent_.end()) recent_.push_back(k);
     });
-    MimeSetDefaultRequest req{};
-    std::strncpy(req.mime_type_, "application/pdf", sizeof(req.mime_type_) - 1);
-    std::strncpy(req.app_id_, "com.freebsdx.pdfviewer", sizeof(req.app_id_) - 1);
-    bus.Call("com.freebsdx.MIME", static_cast<uint32_t>(MimeOpcode::SetDefaultHandler), {reinterpret_cast<const uint8_t*>(&req), sizeof(req)}, nullptr);
 
     // A file dragged out of Files comes open. From elsewhere it's a path this sandbox can't
     // open: ask through the picker, starting in its folder.
