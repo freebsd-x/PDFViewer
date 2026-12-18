@@ -7,6 +7,7 @@
 
 #include "page_view.h"
 #include "system_fonts.h"
+#include "shared/icons.h"
 
 #include "shared/protocol.h"
 #include "xkit/app_settings.h"
@@ -588,18 +589,18 @@ std::shared_ptr<Widget> App::build() {
     title_ = text("No document", 13, kDim);
     title_box_ = std::make_shared<FlexRow>();
 
-    turn_button_ = button("⟳", "Turn to the right", [this] { turn(1); });
+    turn_button_ = button(ICON_ROTATE_RIGHT, "Turn to the right", [this] { turn(1); });
     more_box_ = std::make_shared<FlexRow>();
     more_box_->setGap(6);
 
     bar_ = std::make_shared<FlexRow>(std::vector<std::shared_ptr<Widget>>{
-        button("☰", "Show or hide the side panel", [this] { const int to = side_ ? 0 : 1; showSide(to); AppSettings::save("side", std::to_string(to)); }),
+        button(ICON_MENU, "Show or hide the side panel", [this] { const int to = side_ ? 0 : 1; showSide(to); AppSettings::save("side", std::to_string(to)); }),
         button("Open…", nullptr, [this] { openPicked(""); }), button("Print", nullptr, [this] { print(); }),
-        button("◀", "Previous page", [this] { goTo(view_->page() - (view_->two() ? 2 : 1)); }), page_button_,
-        button("▶", "Next page", [this] { goTo(view_->page() + (view_->two() ? 2 : 1)); }),
+        button(ICON_CHEVRON_LEFT, "Previous page", [this] { goTo(view_->page() - (view_->two() ? 2 : 1)); }), page_button_,
+        button(ICON_PLAY, "Next page", [this] { goTo(view_->page() + (view_->two() ? 2 : 1)); }),
         button("−", "Smaller", [this] { zoomStep(-1); }), zoom_, button("+", "Larger", [this] { zoomStep(1); }),
         more_box_, full_button_, title_box_, std::make_shared<Spacer>(0, 0, true),
-        hits_label_, search_, button("▲", "Previous match", [this] { step(-1); }), button("▼", "Next match", [this] { step(1); })});
+        hits_label_, search_, button(ICON_CHEVRON_UP, "Previous match", [this] { step(-1); }), button(ICON_CHEVRON_DOWN, "Next match", [this] { step(1); })});
     bar_->setGap(6);
     bar_->setPadding(6);
     bar_->setCrossAxisAlignment(CrossAxisAlignment::Center);
