@@ -12,6 +12,7 @@
 #include "shared/protocol.h"
 #include "xkit/app_settings.h"
 #include "xkit/application.h"
+#include "xkit/translator.h"
 #include "xkit/clipboard.h"
 #include "xkit/file_dialog.h"
 #include "xkit/list_view.h"
@@ -114,7 +115,7 @@ private:
     bool key(const InputMessage& m);
     void copy();
     void frame();
-    void note(const std::string& text) { note_->setText(text); note_until_ = Clock::now() + std::chrono::seconds(4); XApplication::requestFrame(); XApplication::wakeIn(4100); }
+    void note(const std::string& text) { note_->setText(fbx::xkit::tr(text)); note_until_ = Clock::now() + std::chrono::seconds(4); XApplication::requestFrame(); XApplication::wakeIn(4100); }
     uint64_t ask(const std::string& title, const std::string& text, const std::string& hint, bool secret, const std::string& button, std::function<void(const std::string&)> done);
 
     XBusClient* bus_ = nullptr;
@@ -157,7 +158,7 @@ void App::openPicked(const std::string& dir) {
     if (!bus_) return;
     XFileDialog::pickToOpen(*bus_, "Open PDF", dir, [this](XFileDialog::Picked p) {
         if (p.cancelled) return;
-        if (!p.fd) return note("Couldn't open that file: " + p.error);
+        if (!p.fd) return note(fbx::xkit::trf("Couldn't open that file: {0}", {p.error}));
         openFd(p.fd.get(), p.path);
     });
 }
@@ -165,7 +166,7 @@ void App::openPicked(const std::string& dir) {
 // The one that's open stays until this has proved to be a PDF.
 void App::openFd(int fd, const std::string& path) {
     std::string bytes;
-    if (!readAllFd(fd, bytes)) return note("Couldn't read " + nameOf(path));
+    if (!readAllFd(fd, bytes)) return note(fbx::xkit::trf("Couldn't read {0}", {nameOf(path)}));
     next_ = {path, "", std::make_shared<const std::string>(std::move(bytes)), false};
     reader_.open(next_.bytes, "");
 }
@@ -174,7 +175,7 @@ void App::opened(pdf::Reader::Result r) {
     if (r.opened != pdf::Opened::Yes) {
         book_->askAgain();
         if (r.opened == pdf::Opened::Locked) askPassword(std::exchange(next_.tried, true));
-        else note(nameOf(next_.path) + " isn't a readable PDF");
+        else note(fbx::xkit::trf("{0} isn't a readable PDF", {nameOf(next_.path)}));
         return;
     }
     rememberPlace();
@@ -196,14 +197,14 @@ void App::opened(pdf::Reader::Result r) {
         const size_t colon = v.find(':');
         if (mine != opened_ || page <= 0 || static_cast<size_t>(page) > book_->sizes().size()) return;
         view_->show(page - 1, colon == std::string::npos ? 0 : static_cast<float>(std::atoi(v.c_str() + colon + 1)) / 1000.0f);
-        note("Going on from page " + std::to_string(page));
+        note(fbx::xkit::trf("Going on from page {0}", {std::to_string(page)}));
         XApplication::requestFrame();
     });
     std::vector<ListRow> rows;
     for (const auto& h : contents_) rows.push_back({std::string(static_cast<size_t>(h.level) * 4, ' ') + h.title, ListRow::Icon::None, h.page >= 0 ? std::to_string(h.page + 1) : ""});
     contents_list_->setRows(std::move(rows));
     title_->setText(name_);
-    XApplication::setTitle("PDF Viewer — " + name_);
+    XApplication::setTitle(fbx::xkit::tr("PDF Viewer") + " — " + name_);
     empty_box_->setVisibility(false);
     showSide(side_);
     tellPage();
@@ -212,7 +213,7 @@ void App::opened(pdf::Reader::Result r) {
 }
 
 void App::askPassword(bool again) {
-    ask(nameOf(next_.path) + " is locked", again ? "That password doesn't open it." : "It opens with its password, which isn't kept.", "Password", true, "Open", [this](const std::string& pw) {
+    ask(fbx::xkit::trf("{0} is locked", {nameOf(next_.path)}), again ? "That password doesn't open it." : "It opens with its password, which isn't kept.", "Password", true, "Open", [this](const std::string& pw) {
         if (!next_.bytes) return;
         next_.password = pw;
         reader_.open(next_.bytes, pw);
@@ -232,14 +233,14 @@ void App::print() {
 uint64_t App::ask(const std::string& title, const std::string& text, const std::string& hint, bool secret, const std::string& button, std::function<void(const std::string&)> done) {
     auto id = std::make_shared<uint64_t>(0);
     auto field = std::make_shared<TextInputWidget>("");
-    field->setPlaceholder(hint);
+    field->setPlaceholder(fbx::xkit::tr(hint));
     field->setPasswordMode(secret);
     field->setAutofocus(true);
     field->setFixedSize(0, 36);
     field->setPadding(8);
     field->setBorderRadius(6);
     field->setBackgroundColor(Color{0.25f, 0.25f, 0.28f, 1.0f});
-    field->setAccessibilityLabel(hint);
+    field->setAccessibilityLabel(fbx::xkit::tr(hint));
     const std::weak_ptr<TextInputWidget> typed = field;
     auto go = [id, typed, done = std::move(done)] {
         const auto f = typed.lock();
@@ -248,12 +249,12 @@ uint64_t App::ask(const std::string& title, const std::string& text, const std::
         done(s);
     };
     field->setOnSubmit([go](const std::string&) { go(); });
-    auto head = std::make_shared<TextWidget>(title, 16.0f);
+    auto head = std::make_shared<TextWidget>(fbx::xkit::tr(title), 16.0f);
     head->setColor(kBright);
-    auto say = std::make_shared<TextWidget>(text, 13.0f);
+    auto say = std::make_shared<TextWidget>(fbx::xkit::tr(text), 13.0f);
     say->setColor(kDim);
-    auto no = std::make_shared<ButtonWidget>("Cancel", [id] { OverlayManager::instance().dismiss(*id); });
-    auto yes = std::make_shared<ButtonWidget>(button, go);
+    auto no = std::make_shared<ButtonWidget>(fbx::xkit::tr("Cancel"), [id] { OverlayManager::instance().dismiss(*id); });
+    auto yes = std::make_shared<ButtonWidget>(fbx::xkit::tr(button), go);
     no->setPadding(9);
     yes->setPadding(9);
     auto buttons = std::make_shared<FlexRow>(std::vector<std::shared_ptr<Widget>>{std::make_shared<Spacer>(0, 0, true), no, yes});
@@ -307,7 +308,7 @@ void App::goTo(int page) {
 
 void App::askPage() {
     if (book_->sizes().empty()) return;
-    ask("Go to a Page", std::format("1 to {}", book_->sizes().size()), "Page", false, "Go", [this](const std::string& s) {
+    ask("Go to a Page", fbx::xkit::trf("1 to {0}", {std::to_string(book_->sizes().size())}), "Page", false, "Go", [this](const std::string& s) {
         if (const int n = std::atoi(s.c_str()); n > 0) goTo(n - 1);
     });
 }
@@ -369,7 +370,7 @@ void App::turn(int by) {
 
 void App::setTwo(bool on) {
     view_->setTwo(on);
-    two_button_->setText(on ? "One Page" : "Two Pages");
+    two_button_->setText(fbx::xkit::tr(on ? "One Page" : "Two Pages"));
     AppSettings::save("two", on ? "1" : "0");
     XApplication::requestFrame();
 }
@@ -389,7 +390,7 @@ void App::showSide(int which) {
     if (which == 1) side_box_->addChild(small_);
     else if (!contents_.empty()) side_box_->addChild(contents_scroll_);
     else {
-        auto none = std::make_shared<TextWidget>("This document has no contents.", 13.0f);
+        auto none = std::make_shared<TextWidget>(fbx::xkit::tr("This document has no contents."), 13.0f);
         none->setColor(kDim);
         none->setPadding(6);
         side_box_->addChild(none);
@@ -454,7 +455,7 @@ void App::step(int by) {
 void App::tellHits() {
     view_->setHits(hits_, hit_);
     const bool all = std::all_of(searched_.begin(), searched_.end(), [](bool b) { return b; });
-    hits_label_->setText(query_.empty() ? "" : hits_.empty() ? (all ? "Not found" : "Searching…") : std::format("{} / {}{}", hit_ + 1, hits_.size(), all ? "" : "+"));
+    hits_label_->setText(query_.empty() ? "" : hits_.empty() ? fbx::xkit::tr(all ? "Not found" : "Searching…") : std::format("{} / {}{}", hit_ + 1, hits_.size(), all ? "" : "+"));
 }
 
 // ── Keys ────────────────────────────────────────────────────────────────────────
@@ -527,7 +528,7 @@ void App::frame() {
     float x = 0, y = 0;
     XApplication::cursorPosition(x, y);
     bar_->setVisibility(!full || y < (bar_->isVisible() ? 60.0f : 6.0f));
-    full_button_->setText(full ? "Leave" : "Full Screen");
+    full_button_->setText(fbx::xkit::tr(full ? "Leave" : "Full Screen"));
     int w = 0, h = 0;
     XApplication::windowSize(w, h);
     bar_->setFixedSize(static_cast<float>(w), 44);
@@ -546,14 +547,14 @@ void App::frame() {
 
 std::shared_ptr<Widget> App::build() {
     const auto text = [](const std::string& s, float size, Color c) {
-        auto t = std::make_shared<TextWidget>(s, size);
+        auto t = std::make_shared<TextWidget>(fbx::xkit::tr(s), size);
         t->setColor(c);
         return t;
     };
     const auto button = [](const char* label, const char* name, std::function<void()> press) {
-        auto b = std::make_shared<ButtonWidget>(label, std::move(press));
+        auto b = std::make_shared<ButtonWidget>(fbx::xkit::tr(label), std::move(press));
         b->setPadding(8);
-        if (name) b->setAccessibilityLabel(name);   // (its symbol says nothing to a screen reader)
+        if (name) b->setAccessibilityLabel(fbx::xkit::tr(name));   // (its symbol says nothing to a screen reader)
         return b;
     };
     view_ = std::make_shared<pdf::PageView>(book_, false);
@@ -565,24 +566,24 @@ std::shared_ptr<Widget> App::build() {
     small_->on_pressed = [this](int p) { goTo(p); };
 
     page_button_ = button("— / —", "Page. Press to go to another", [this] { askPage(); });
-    std::vector<std::string> zooms{"Fit Width", "Fit Page"};
+    std::vector<std::string> zooms{fbx::xkit::tr("Fit Width"), fbx::xkit::tr("Fit Page")};
     for (const int z : kZooms) zooms.push_back(std::to_string(z) + "%");
     zoom_ = std::make_shared<DropdownWidget>(zooms, 0, [this](int i) {
         if (i == 0) setFit(Fit::Width);
         else if (i == 1) setFit(Fit::Page);
         else if (static_cast<size_t>(i) < std::size(kZooms) + 2) setZoom(kZooms[i - 2]);
     });
-    zoom_->setAccessibilityLabel("Size");
+    zoom_->setAccessibilityLabel(fbx::xkit::tr("Size"));
     two_button_ = button("Two Pages", nullptr, [this] { setTwo(!view_->two()); });
     full_button_ = button("Full Screen", nullptr, [] { XApplication::setFullscreen(!XApplication::isFullscreen()); });
     search_ = std::make_shared<TextInputWidget>("");
-    search_->setPlaceholder("Search");
+    search_->setPlaceholder(fbx::xkit::tr("Search"));
     search_->setFontSize(14);
     search_->setFixedSize(150, 30);
     search_->setPadding(6);
     search_->setBorderRadius(6);
     search_->setBackgroundColor(Color{0.22f, 0.22f, 0.24f, 1.0f});
-    search_->setAccessibilityLabel("Search this document");
+    search_->setAccessibilityLabel(fbx::xkit::tr("Search this document"));
     search_->setOnChanged([this](const std::string& s) { search(s); });
     search_->setOnSubmit([this](const std::string&) { step(1); });
     hits_label_ = text("", 12, kDim);
@@ -606,10 +607,10 @@ std::shared_ptr<Widget> App::build() {
     bar_->setCrossAxisAlignment(CrossAxisAlignment::Center);
     bar_->setBackgroundColor(kBar);
 
-    side_choice_ = std::make_shared<SegmentedControlWidget>(std::vector<std::string>{"Pages", "Contents"}, 0, [this](int i) { showSide(i + 1); AppSettings::save("side", std::to_string(i + 1)); }, 96.0f);
+    side_choice_ = std::make_shared<SegmentedControlWidget>(std::vector<std::string>{fbx::xkit::tr("Pages"), fbx::xkit::tr("Contents")}, 0, [this](int i) { showSide(i + 1); AppSettings::save("side", std::to_string(i + 1)); }, 96.0f);
     contents_list_ = std::make_shared<ListViewWidget>();
     contents_list_->setPlain(true);
-    contents_list_->setAccessibilityLabel("Contents");
+    contents_list_->setAccessibilityLabel(fbx::xkit::tr("Contents"));
     contents_list_->setOnOpen([this](size_t i) { if (i < contents_.size() && contents_[i].page >= 0) goTo(contents_[i].page); });
     contents_scroll_ = std::make_shared<ScrollViewWidget>(contents_list_);
     contents_scroll_->setFlexGrow(1);
@@ -649,7 +650,7 @@ std::shared_ptr<Widget> App::build() {
 
 void App::start(XBusClient& bus, const std::string& first) {
     bus_ = &bus;
-    XApplication::setTitle("PDF Viewer");
+    XApplication::setTitle(fbx::xkit::tr("PDF Viewer"));
     XApplication::setOnFullscreen([this](bool on) { showSide(side_); if (on) note("Esc leaves full screen"); });
     AppSettings::load("zoom", [this](const std::string& v) {
         if (v == "page") view_->setFit(Fit::Page);
@@ -675,7 +676,7 @@ void App::start(XBusClient& bus, const std::string& first) {
     if (!first.empty()) {
         const UniqueFd fd(::open(first.c_str(), O_RDONLY | O_CLOEXEC));
         if (fd) openFd(fd.get(), first);
-        else note("Couldn't open " + nameOf(first));
+        else note(fbx::xkit::trf("Couldn't open {0}", {nameOf(first)}));
     }
 }
 
