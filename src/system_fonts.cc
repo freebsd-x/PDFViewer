@@ -50,9 +50,21 @@ F* next(const char* name) { return reinterpret_cast<F*>(::dlsym(RTLD_NEXT, name)
 
 }  // namespace
 
+// A sanitizer's runtime has fopen and open of its own (to watch them), linked into the
+// program: two of each won't link. There, only FreeType's are the program's.
+#if defined(__has_feature)
+#if __has_feature(address_sanitizer) || __has_feature(memory_sanitizer) || __has_feature(thread_sanitizer)
+#define FBX_SANITIZED 1
+#endif
+#endif
+#if defined(__SANITIZE_ADDRESS__) || defined(__SANITIZE_THREAD__)
+#define FBX_SANITIZED 1
+#endif
+
 // The library's calls come to these, being the program's own.
 extern "C" {
 
+#ifndef FBX_SANITIZED
 FILE* fopen(const char* __restrict path, const char* __restrict mode) {
     static auto* real = next<FILE*(const char*, const char*)>("fopen");
     if (FILE* f = real(path, mode)) return f;
@@ -79,6 +91,7 @@ int open(const char* path, int flags, ...) {
     if (kept < 0) errno = ECAPMODE;
     return kept;
 }
+#endif  // FBX_SANITIZED
 
 // (FreeType opens its files inside itself, so it's handed the whole font.)
 FT_Error FT_New_Face(FT_Library library, const char* path, FT_Long index, FT_Face* face) {
