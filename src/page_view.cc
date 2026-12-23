@@ -2,6 +2,7 @@
 
 #include "xkit/application.h"
 #include "xkit/theme.h"
+#include "xkit/translator.h"
 
 #include <chrono>
 #include <cstring>
@@ -416,7 +417,7 @@ public:
     explicit PageViewElement(std::shared_ptr<PageView> v) {
         renderNode_ = std::make_shared<RenderPages>(v);
         renderNode_->setAccessibilityRole("Document");
-        renderNode_->setAccessibilityLabel(v->side() ? "Small pages" : "Page");
+        renderNode_->setAccessibilityLabel(fbx::xkit::tr(v->side() ? "Small pages" : "Page"));
         widget_ = std::move(v);
     }
     void mount(std::shared_ptr<Element> parent) noexcept override { parent_ = parent; renderNode_->setOwnerElement(shared_from_this()); }
