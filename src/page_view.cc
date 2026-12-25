@@ -327,9 +327,11 @@ void RenderPages::paintSelf(fbx::xrender::DisplayList& dl, Offset o) noexcept {
     if (!v) return;
     v->arrangeNow(size_.width_, size_.height_);
     Book& book = *v->book_;
-    const Color accent = ThemeManager::getInstance().getCurrentTheme().accent;
+    const Theme& theme = ThemeManager::getInstance().getCurrentTheme();
+    const Color accent = theme.accent;
     ClipScope clip(dl, {o.x_, o.y_, size_.width_, size_.height_});
-    rect(dl, o.x_, o.y_, size_.width_, size_.height_, v->side_ ? Color{0.13f, 0.13f, 0.14f, 1} : Color{0.22f, 0.22f, 0.23f, 1});
+    // The side panel's small pages are on the panel; the big ones on grey, in either theme.
+    rect(dl, o.x_, o.y_, size_.width_, size_.height_, v->side_ ? theme.surface : Color{0.22f, 0.22f, 0.23f, 1});
 
     const float scale = displayScale();
     std::vector<Tile> now, later;
@@ -348,7 +350,7 @@ void RenderPages::paintSelf(fbx::xrender::DisplayList& dl, Offset o) noexcept {
         if (v->side_) {
             const std::string n = std::to_string(i + 1);
             RenderText t(n, 12);
-            t.setColor(static_cast<int>(i) == v->page_ ? Color{1, 1, 1, 1} : Color{0.75f, 0.75f, 0.75f, 1});
+            t.setColor(static_cast<int>(i) == v->page_ ? theme.text : theme.textSecondary);
             t.paintSelf(dl, {b.x + b.w / 2 - 3.5f * static_cast<float>(n.size()), b.bottom() + 5});
         } else if (!book.text(static_cast<int>(i))) texts.push_back(static_cast<int>(i));
 

@@ -41,7 +41,9 @@ using pdf::Fit;
 
 namespace {
 
-constexpr Color kBar{0.14f, 0.14f, 0.15f, 1.0f}, kDim{0.7f, 0.7f, 0.7f, 1.0f}, kBright{0.95f, 0.95f, 0.95f, 1.0f};
+constexpr ThemeRole kBar = ThemeRole::Surface, kDim = ThemeRole::TextSecondary, kBright = ThemeRole::Text;
+// Where the pages are stays grey in either theme, as paper reads best there; so do the words on it.
+constexpr Color kOnPages{0.7f, 0.7f, 0.7f, 1.0f};
 constexpr int kZooms[] = {25, 50, 75, 100, 125, 150, 200, 300, 400};
 
 std::string nameOf(const std::string& path) { return path.substr(path.rfind('/') + 1); }
@@ -238,8 +240,8 @@ uint64_t App::ask(const std::string& title, const std::string& text, const std::
     field->setAutofocus(true);
     field->setFixedSize(0, 36);
     field->setPadding(8);
-    field->setBorderRadius(6);
-    field->setBackgroundColor(Color{0.25f, 0.25f, 0.28f, 1.0f});
+    field->setBorderRadius(radius::control);
+    field->setBackgroundColor(ThemeRole::Background);
     field->setAccessibilityLabel(fbx::xkit::tr(hint));
     const std::weak_ptr<TextInputWidget> typed = field;
     auto go = [id, typed, done = std::move(done)] {
@@ -249,9 +251,9 @@ uint64_t App::ask(const std::string& title, const std::string& text, const std::
         done(s);
     };
     field->setOnSubmit([go](const std::string&) { go(); });
-    auto head = std::make_shared<TextWidget>(fbx::xkit::tr(title), 16.0f);
+    auto head = std::make_shared<TextWidget>(fbx::xkit::tr(title), textSize(TextRole::Subtitle));
     head->setColor(kBright);
-    auto say = std::make_shared<TextWidget>(fbx::xkit::tr(text), 13.0f);
+    auto say = std::make_shared<TextWidget>(fbx::xkit::tr(text), textSize(TextRole::Body));
     say->setColor(kDim);
     auto no = std::make_shared<ButtonWidget>(fbx::xkit::tr("Cancel"), [id] { OverlayManager::instance().dismiss(*id); });
     auto yes = std::make_shared<ButtonWidget>(fbx::xkit::tr(button), go);
@@ -264,8 +266,9 @@ uint64_t App::ask(const std::string& title, const std::string& text, const std::
     column->setGap(12);
     column->setPadding(18);
     column->setCrossAxisAlignment(CrossAxisAlignment::Stretch);
-    column->setBackgroundColor(Color{0.17f, 0.17f, 0.19f, 1.0f});
-    column->setBorderRadius(10);
+    column->setBackgroundColor(ThemeRole::SurfaceRaised);
+    column->setRaised(true);
+    column->setBorderRadius(radius::card);
     OverlaySpec o;
     o.content = column;
     o.centered = true;
@@ -390,7 +393,7 @@ void App::showSide(int which) {
     if (which == 1) side_box_->addChild(small_);
     else if (!contents_.empty()) side_box_->addChild(contents_scroll_);
     else {
-        auto none = std::make_shared<TextWidget>(fbx::xkit::tr("This document has no contents."), 13.0f);
+        auto none = std::make_shared<TextWidget>(fbx::xkit::tr("This document has no contents."), textSize(TextRole::Body));
         none->setColor(kDim);
         none->setPadding(6);
         side_box_->addChild(none);
@@ -546,7 +549,7 @@ void App::frame() {
 // ── The window ──────────────────────────────────────────────────────────────────
 
 std::shared_ptr<Widget> App::build() {
-    const auto text = [](const std::string& s, float size, Color c) {
+    const auto text = [](const std::string& s, float size, ThemeRole c) {
         auto t = std::make_shared<TextWidget>(fbx::xkit::tr(s), size);
         t->setColor(c);
         return t;
@@ -578,16 +581,16 @@ std::shared_ptr<Widget> App::build() {
     full_button_ = button("Full Screen", nullptr, [] { XApplication::setFullscreen(!XApplication::isFullscreen()); });
     search_ = std::make_shared<TextInputWidget>("");
     search_->setPlaceholder(fbx::xkit::tr("Search"));
-    search_->setFontSize(14);
+    search_->setFontSize(textSize(TextRole::Body));
     search_->setFixedSize(150, 30);
     search_->setPadding(6);
-    search_->setBorderRadius(6);
-    search_->setBackgroundColor(Color{0.22f, 0.22f, 0.24f, 1.0f});
+    search_->setBorderRadius(radius::control);
+    search_->setBackgroundColor(ThemeRole::Background);   // a field, set into the bar
     search_->setAccessibilityLabel(fbx::xkit::tr("Search this document"));
     search_->setOnChanged([this](const std::string& s) { search(s); });
     search_->setOnSubmit([this](const std::string&) { step(1); });
-    hits_label_ = text("", 12, kDim);
-    title_ = text("No document", 13, kDim);
+    hits_label_ = text("", textSize(TextRole::Body), kDim);
+    title_ = text("No document", textSize(TextRole::Body), kDim);
     title_box_ = std::make_shared<FlexRow>();
 
     turn_button_ = button(ICON_ROTATE_RIGHT, "Turn to the right", [this] { turn(1); });
@@ -619,19 +622,21 @@ std::shared_ptr<Widget> App::build() {
     side_box_->setGap(8);
     side_box_->setPadding(8);
     side_box_->setCrossAxisAlignment(CrossAxisAlignment::Stretch);
-    side_box_->setBackgroundColor(Color{0.13f, 0.13f, 0.14f, 1.0f});
+    side_box_->setBackgroundColor(ThemeRole::Surface);
     body_ = std::make_shared<FlexRow>(std::vector<std::shared_ptr<Widget>>{view_});
     body_->setCrossAxisAlignment(CrossAxisAlignment::Stretch);
 
-    note_ = text("", 14, Color{1, 1, 1, 1});
+    note_ = std::make_shared<TextWidget>("", textSize(TextRole::Body));
+    note_->setColor(Color{1, 1, 1, 1});
     note_box_ = std::make_shared<FlexRow>(std::vector<std::shared_ptr<Widget>>{note_});
     note_box_->setPadding(10);
-    note_box_->setBorderRadius(8);
+    note_box_->setBorderRadius(radius::control);
     note_box_->setBackgroundColor(Color{0, 0, 0, 0.75f});
     note_box_->setKeepColors(true);
     note_box_->setVisibility(false);
     note_box_->setStackAnchor(StackAnchor::TopRight);
-    empty_ = text("No PDF open. Choose Open… to pick one, or drop one here.", 14, kDim);
+    empty_ = std::make_shared<TextWidget>(fbx::xkit::tr("No PDF open. Choose Open… to pick one, or drop one here."), textSize(TextRole::Subtitle));
+    empty_->setColor(kOnPages);
     empty_box_ = std::make_shared<ContainerWidget>(empty_);
     empty_box_->setStackAnchor(StackAnchor::Center);
 
