@@ -331,7 +331,7 @@ void RenderPages::paintSelf(fbx::xrender::DisplayList& dl, Offset o) noexcept {
     const Color accent = theme.accent;
     ClipScope clip(dl, {o.x_, o.y_, size_.width_, size_.height_});
     // The side panel's small pages are on the panel; the big ones on grey, in either theme.
-    rect(dl, o.x_, o.y_, size_.width_, size_.height_, v->side_ ? theme.surface : Color{0.22f, 0.22f, 0.23f, 1});
+    rect(dl, o.x_, o.y_, size_.width_, size_.height_, v->side_ ? theme.surface : kBehindPages);
 
     const float scale = displayScale();
     std::vector<Tile> now, later;

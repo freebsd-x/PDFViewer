@@ -60,6 +60,9 @@ private:
 struct Hit { int page; Range at; };
 struct Spot { int page = -1; size_t at = 0; auto operator<=>(const Spot&) const = default; };
 
+// Behind the big pages, in either theme.
+inline constexpr fbx::xkit::Color kBehindPages{0.22f, 0.22f, 0.23f, 1.0f};
+
 class PageView : public fbx::xkit::Widget {
 public:
     PageView(std::shared_ptr<Book> book, bool side) noexcept : book_(std::move(book)), side_(side) {}

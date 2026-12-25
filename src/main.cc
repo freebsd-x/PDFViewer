@@ -151,7 +151,7 @@ private:
     std::shared_ptr<SegmentedControlWidget> side_choice_;
     std::shared_ptr<ListViewWidget> contents_list_;
     std::shared_ptr<ScrollViewWidget> contents_scroll_;
-    std::shared_ptr<ContainerWidget> empty_box_;
+    std::shared_ptr<FlexRow> empty_box_;
 };
 
 // ── The document ────────────────────────────────────────────────────────────────
@@ -637,7 +637,9 @@ std::shared_ptr<Widget> App::build() {
     note_box_->setStackAnchor(StackAnchor::TopRight);
     empty_ = std::make_shared<TextWidget>(fbx::xkit::tr("No PDF open. Choose Open… to pick one, or drop one here."), textSize(TextRole::Subtitle));
     empty_->setColor(kOnPages);
-    empty_box_ = std::make_shared<ContainerWidget>(empty_);
+    empty_box_ = std::make_shared<FlexRow>(std::vector<std::shared_ptr<Widget>>{empty_});
+    empty_box_->setBackgroundColor(pdf::kBehindPages);   // what it's on: PageView paints that itself
+    empty_box_->setKeepColors(true);
     empty_box_->setStackAnchor(StackAnchor::Center);
 
     XApplication::setOnShortcut([this](const InputMessage& m) { return key(m); });
