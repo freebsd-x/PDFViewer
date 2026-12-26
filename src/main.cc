@@ -64,14 +64,14 @@ std::string somePages(const std::string& bytes, const std::string& password, con
     if (doc.open(bytes, password) != pdf::Opened::Yes) { error = "it couldn't be read"; return {}; }
     const int pages = static_cast<int>(doc.sizes().size());
     const int first = std::max(1, range.from), last = range.from <= 0 ? pages : std::min(pages, range.to);
-    if (first > last) { error = "it has only " + std::to_string(pages) + " pages"; return {}; }
+    if (first > last) { error = pages == 1 ? fbx::xkit::tr("it has only one page") : fbx::xkit::trf("it has only {0} pages", {std::to_string(pages)}); return {}; }
     if (last - first >= 50) { error = range.from > 0 ? "at most 50 pages can be picked out; choose All instead" : "at most 50 pages of a locked document can be printed at a time"; return {}; }
     PdfWriter out;
     for (int n = first; n <= last; ++n) {
         const pdf::PageSize s = doc.sizes()[static_cast<size_t>(n - 1)];
         const double scale = std::min(200.0 / 72, 6000.0 / std::max(s.w, s.h));     // (a poster)
         pdf::Picture p;
-        if (!doc.draw(n - 1, 0, scale, 0, 0, static_cast<int>(s.w * scale), static_cast<int>(s.h * scale), p)) { error = "page " + std::to_string(n) + " couldn't be drawn"; return {}; }
+        if (!doc.draw(n - 1, 0, scale, 0, 0, static_cast<int>(s.w * scale), static_cast<int>(s.h * scale), p)) { error = fbx::xkit::trf("page {0} couldn't be drawn", {std::to_string(n)}); return {}; }
         out.newPage(s.w, s.h);
         out.picture(0, 0, s.w, s.h, p.rgba.data(), p.w, p.h);
     }
@@ -127,6 +127,7 @@ private:
     std::string path_, name_, password_;
     std::shared_ptr<const std::string> bytes_;
     struct Opening { std::string path, password; std::shared_ptr<const std::string> bytes; bool tried = false; } next_;
+    uint64_t prompt_ = 0;                                 // the window asking for its password
     std::vector<pdf::Heading> contents_;
     std::vector<std::string> recent_;
     uint64_t opened_ = 0;
@@ -169,6 +170,7 @@ void App::openPicked(const std::string& dir) {
 void App::openFd(int fd, const std::string& path) {
     std::string bytes;
     if (!readAllFd(fd, bytes)) return note(fbx::xkit::trf("Couldn't read {0}", {nameOf(path)}));
+    OverlayManager::instance().dismiss(std::exchange(prompt_, 0));     // (the password of the one before isn't wanted now)
     next_ = {path, "", std::make_shared<const std::string>(std::move(bytes)), false};
     reader_.open(next_.bytes, "");
 }
@@ -215,7 +217,7 @@ void App::opened(pdf::Reader::Result r) {
 }
 
 void App::askPassword(bool again) {
-    ask(fbx::xkit::trf("{0} is locked", {nameOf(next_.path)}), again ? "That password doesn't open it." : "It opens with its password, which isn't kept.", "Password", true, "Open", [this](const std::string& pw) {
+    prompt_ = ask(fbx::xkit::trf("{0} is locked", {nameOf(next_.path)}), again ? "That password doesn't open it." : "It opens with its password, which isn't kept.", "Password", true, "Open", [this](const std::string& pw) {
         if (!next_.bytes) return;
         next_.password = pw;
         reader_.open(next_.bytes, pw);
