@@ -1,6 +1,7 @@
 #include "reader.h"
 
 #include <algorithm>
+#include <system_error>
 
 namespace pdf {
 
@@ -22,7 +23,8 @@ void Reader::open(std::shared_ptr<const std::string> bytes, std::string password
         texts_.clear();
         texts_sent_.clear();
     }
-    if (!thread_.joinable()) thread_ = std::thread([this] { run(); });
+    // (Where the system can't make a thread just now, the next page asked for tries again.)
+    if (!thread_.joinable()) try { thread_ = std::thread([this] { run(); }); } catch (const std::system_error&) {}
     wake_.notify_all();
 }
 
