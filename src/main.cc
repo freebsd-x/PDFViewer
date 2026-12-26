@@ -43,7 +43,7 @@ namespace {
 
 constexpr ThemeRole kBar = ThemeRole::Surface, kDim = ThemeRole::TextSecondary, kBright = ThemeRole::Text;
 // Where the pages are stays grey in either theme, as paper reads best there; so do the words on it.
-constexpr Color kOnPages{0.7f, 0.7f, 0.7f, 1.0f};
+constexpr Color kOnPages = fbx::xkit::media::onMediaDim;
 constexpr int kZooms[] = {25, 50, 75, 100, 125, 150, 200, 300, 400};
 
 std::string nameOf(const std::string& path) { return path.substr(path.rfind('/') + 1); }
@@ -627,11 +627,11 @@ std::shared_ptr<Widget> App::build() {
     body_->setCrossAxisAlignment(CrossAxisAlignment::Stretch);
 
     note_ = std::make_shared<TextWidget>("", textSize(TextRole::Body));
-    note_->setColor(Color{1, 1, 1, 1});
+    note_->setColor(fbx::xkit::media::onMedia);
     note_box_ = std::make_shared<FlexRow>(std::vector<std::shared_ptr<Widget>>{note_});
     note_box_->setPadding(10);
     note_box_->setBorderRadius(radius::control);
-    note_box_->setBackgroundColor(Color{0, 0, 0, 0.75f});
+    note_box_->setBackgroundColor(fbx::xkit::media::scrim);
     note_box_->setKeepColors(true);
     note_box_->setVisibility(false);
     note_box_->setStackAnchor(StackAnchor::TopRight);
