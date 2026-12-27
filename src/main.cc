@@ -482,7 +482,9 @@ bool App::key(const InputMessage& m) {
     if (XApplication::isFullscreen()) {
         const bool there = bar_->isVisible();
         if (!there && role == "Button") role.clear();
-        if (m.value_a_ == 15 || (there && (role == "Button" || role == "TextInput"))) { bar_until_ = Clock::now() + std::chrono::seconds(4); XApplication::wakeIn(4100); }
+        // (Typing in the field brings it back; reading on, by the arrows and Page Down, doesn't.)
+        const bool reads = m.value_a_ == 1 || m.value_a_ == 103 || m.value_a_ == 104 || m.value_a_ == 108 || m.value_a_ == 109;
+        if (m.value_a_ == 15 || (there && role == "Button") || (role == "TextInput" && (there || !reads))) { bar_until_ = Clock::now() + std::chrono::seconds(4); XApplication::wakeIn(4100); }
         if (m.value_a_ == 15 && !there) {
             // (Once they're there: what's posted runs before a frame, and posted again after it.)
             XApplication::post([this, on = (m.modifiers_ & 1u) == 0] { XApplication::post([this, on] { (void)XApplication::moveFocusWithin(bar_, on); }); });
