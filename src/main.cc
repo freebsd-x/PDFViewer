@@ -624,6 +624,7 @@ std::shared_ptr<Widget> App::build() {
     bar_->setPadding(6);
     bar_->setCrossAxisAlignment(CrossAxisAlignment::Center);
     bar_->setBackgroundColor(kBar);
+    XApplication::setTabFirst(bar_);
 
     side_choice_ = std::make_shared<SegmentedControlWidget>(std::vector<std::string>{fbx::xkit::tr("Pages"), fbx::xkit::tr("Contents")}, 0, [this](int i) { showSide(i + 1); AppSettings::save("side", std::to_string(i + 1)); }, 96.0f);
     contents_list_ = std::make_shared<ListViewWidget>();
