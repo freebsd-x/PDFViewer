@@ -131,7 +131,7 @@ private:
     std::vector<pdf::Heading> contents_;
     std::vector<std::string> recent_;
     uint64_t opened_ = 0;
-    Clock::time_point moved_{}, note_until_{}, mouse_at_{};
+    Clock::time_point moved_{}, note_until_{}, mouse_at_{}, bar_until_{};
     bool to_remember_ = false;
     int side_ = 1;
 
@@ -275,6 +275,7 @@ uint64_t App::ask(const std::string& title, const std::string& text, const std::
     o.content = column;
     o.centered = true;
     o.modal = true;
+    o.escapes = true;
     return *id = OverlayManager::instance().show(std::move(o));
 }
 
@@ -477,6 +478,18 @@ bool App::key(const InputMessage& m) {
     if (Print::isShortcut(static_cast<int>(m.type_), m.value_a_, m.value_b_, static_cast<int>(m.modifiers_))) { print(); return true; }
     std::string role;
     if (const auto f = XApplication::getFocusedElement()) role = f->getSemanticTree().role;
+    // In full screen Tab brings the bar, and goes on in it. (While it's away its button isn't pressed.)
+    if (XApplication::isFullscreen()) {
+        const bool there = bar_->isVisible();
+        if (!there && role == "Button") role.clear();
+        if (m.value_a_ == 15 || (there && role == "Button")) { bar_until_ = Clock::now() + std::chrono::seconds(4); XApplication::wakeIn(4100); }
+        if (m.value_a_ == 15 && !there) {
+            // (Once they're there: what's posted runs before a frame, and posted again after it.)
+            XApplication::post([this, on = (m.modifiers_ & 1u) == 0] { XApplication::post([this, on] { (void)XApplication::moveFocusWithin(bar_, on); }); });
+            XApplication::requestFrame();
+            return true;
+        }
+    }
     const bool typing = role == "TextInput", shift = m.modifiers_ & 1u;
     const float page = std::max(40.0f, view_->viewHeight() - 40);
     const int k = m.value_a_;
@@ -532,7 +545,7 @@ void App::frame() {
     const bool full = XApplication::isFullscreen();
     float x = 0, y = 0;
     XApplication::cursorPosition(x, y);
-    bar_->setVisibility(!full || y < (bar_->isVisible() ? 60.0f : 6.0f));
+    bar_->setVisibility(!full || y < (bar_->isVisible() ? 60.0f : 6.0f) || now < bar_until_);
     full_button_->setText(fbx::xkit::tr(full ? "Leave" : "Full Screen"));
     int w = 0, h = 0;
     XApplication::windowSize(w, h);
