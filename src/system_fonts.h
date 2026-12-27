@@ -1,13 +1,13 @@
 #pragma once
-// A PDF often names fonts without bringing them (Helvetica, a Korean one), and the
-// library that draws it then opens the system's by path, which the sandbox refuses: its
-// text came out as nothing at all. So the font folders and the library's own tables are
-// opened before the sandbox, for reading only, and opening a file in one of them goes
-// through those.
+// A PDF often names fonts without bringing them (Helvetica, a Korean one). The library that
+// draws it asks for those here: the font folders are opened before the sandbox, for reading
+// only, and a font's file is read through them.
 
 namespace pdf {
 
-// Before XApplication::Run.
+// Before XApplication::Run. The library begins here too: it opens /dev/urandom as it does.
 void keepSystemFonts();
+// If it hasn't begun yet (the tests, with no sandbox).
+void beginLibrary();
 
 }  // namespace pdf

@@ -1,5 +1,5 @@
 #pragma once
-// An open PDF, for one thread at a time. Poppler does the reading and drawing.
+// An open PDF. pdfium does the reading and drawing, for one thread at a time: the others wait.
 
 #include "geometry.h"
 #include "text.h"
@@ -8,8 +8,6 @@
 #include <memory>
 #include <string>
 #include <vector>
-
-namespace poppler { class document; }
 
 namespace pdf {
 
@@ -32,7 +30,8 @@ public:
     [[nodiscard]] PageText text(int page) const;
 
 private:
-    std::unique_ptr<poppler::document> doc_;
+    struct Open;   // pdfium's
+    std::unique_ptr<Open> open_;
     std::vector<PageSize> sizes_;
     std::vector<Heading> contents_;
 };
