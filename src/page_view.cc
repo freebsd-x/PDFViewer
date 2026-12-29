@@ -285,11 +285,11 @@ std::string PageView::selectedText() const {
     return out;
 }
 
-ScissorData PageView::bar(bool sideways) const {
+ScissorData PageView::bar(bool sideways, float thick) const {
     const float view = sideways ? view_w_ : view_h_, all = sideways ? all_.w : all_.h, at = sideways ? x_ : y_;
     if (all <= view + 1) return {};
     const float room = view - 4, size = std::min(room, std::max(28.0f, room * view / all)), from = 2 + (room - size) * at / (all - view);
-    return sideways ? ScissorData{from, view_h_ - 8, size, 6} : ScissorData{view_w_ - 8, from, 6, size};
+    return sideways ? ScissorData{from, view_h_ - 2 - thick, size, thick} : ScissorData{view_w_ - 2 - thick, from, thick, size};
 }
 
 // ── Drawing ─────────────────────────────────────────────────────────────────────
@@ -316,7 +316,29 @@ public:
         }
         return out;
     }
-    bool bar_held = false;
+    // Its bars grow wider under the pointer and while held, as every window's.
+    GrowingBar bars[2];                                          // (the one down the side; the one across)
+    [[nodiscard]] int barAt(Offset at) const noexcept {          // -1: none's there
+        const auto v = view_.lock();
+        if (!v || at.x_ < 0 || at.y_ < 0 || at.x_ > size_.width_ || at.y_ > size_.height_) return -1;
+        if (at.x_ >= v->view_w_ - kBarRoom && v->bar(false).width_ > 0) return 0;
+        return !v->side_ && at.y_ >= v->view_h_ - kBarRoom && v->bar(true).width_ > 0 ? 1 : -1;
+    }
+    [[nodiscard]] bool overBar(Offset at) const noexcept override { return barAt(at) >= 0; }
+    void pointAtBar(const Offset* at) noexcept override {
+        const int on = at ? barAt(*at) : -1;
+        bool other = false;
+        for (int i = 0; i < 2; ++i) if (std::exchange(bars[i].pointed, i == on) != (i == on)) other = true;
+        if (other) growBars(shared_from_this());
+    }
+    void holdBar(int which) noexcept {                           // -1: let go
+        for (int i = 0; i < 2; ++i) bars[i].held = i == which;
+        growBars(shared_from_this());
+    }
+    bool growBarsBy(float ms) noexcept override {
+        const bool a = bars[0].grow(ms), b = bars[1].grow(ms);
+        return a || b;
+    }
 
 private:
     std::weak_ptr<PageView> view_;
@@ -408,8 +430,17 @@ void RenderPages::paintSelf(fbx::xrender::DisplayList& dl, Offset o) noexcept {
     book.need(v->side_, std::move(now), std::move(later), std::move(texts));
 
     for (const bool sideways : {false, true})
-        if (const ScissorData b = v->bar(sideways); b.width_ > 0 && !(sideways && v->side_))
-            rect(dl, o.x_ + b.x_, o.y_ + b.y_, b.width_, b.height_, {0.6f, 0.6f, 0.6f, bar_held ? 0.9f : 0.6f}, 3);
+    {
+        const GrowingBar& bar = bars[sideways];
+        const ScissorData b = v->bar(sideways, bar.width());
+        if (b.width_ <= 0 || (sideways && v->side_)) continue;
+        if (bar.wide > 0) {
+            const Color track{0.6f, 0.6f, 0.6f, 0.2f * bar.wide};
+            if (sideways) rect(dl, o.x_, o.y_ + v->view_h_ - kBarRoom, v->view_w_, kBarRoom, track, 0);
+            else rect(dl, o.x_ + v->view_w_ - kBarRoom, o.y_, kBarRoom, v->view_h_, track, 0);
+        }
+        rect(dl, o.x_ + b.x_, o.y_ + b.y_, b.width_, b.height_, {0.6f, 0.6f, 0.6f, bar.held ? 0.9f : 0.6f + 0.15f * bar.wide}, bar.width() / 2);
+    }
 }
 
 // ── The pointer ─────────────────────────────────────────────────────────────────
@@ -452,7 +483,7 @@ public:
         case InputEventType::MouseButton:
             if (e.char_value_ == 0) {
                 const Doing was = std::exchange(doing_, Doing::Nothing);
-                static_cast<RenderPages&>(*renderNode_).bar_held = false;
+                static_cast<RenderPages&>(*renderNode_).holdBar(-1);
                 if (was == Doing::Nothing) return false;
                 if (was == Doing::Press && inside) press(v, x, y);
                 return true;
@@ -524,7 +555,7 @@ private:
             const ScissorData b = v.bar(sideways);
             if (b.width_ <= 0 || (sideways ? y < v.view_h_ - kBarRoom : x < v.view_w_ - kBarRoom)) continue;
             doing_ = sideways ? Doing::BarAcross : Doing::Bar;
-            static_cast<RenderPages&>(*renderNode_).bar_held = true;
+            static_cast<RenderPages&>(*renderNode_).holdBar(sideways ? 1 : 0);
             const float p = sideways ? x - b.x_ : y - b.y_, size = sideways ? b.width_ : b.height_;
             held_ = p >= 0 && p <= size ? p : size / 2;   // (beside the handle: it comes to the pointer)
             moveBar(v, x, y);

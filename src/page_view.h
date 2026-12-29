@@ -109,7 +109,7 @@ private:
     void arrangeNow(float w, float h);
     void keepInside();
     void tellPage();
-    [[nodiscard]] fbx::shared::ScissorData bar(bool sideways) const;        // the scroll bar's handle; empty: none
+    [[nodiscard]] fbx::shared::ScissorData bar(bool sideways, float thick = 6) const;   // the scroll bar's handle; empty: none
     [[nodiscard]] bool spotAt(float x, float y, Spot& out, bool& on_text) const;
     [[nodiscard]] Box onScreen(int page, const Box& b) const;
 
