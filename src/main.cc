@@ -662,6 +662,7 @@ std::shared_ptr<Widget> App::build() {
 
     XApplication::setOnShortcut([this](const InputMessage& m) { return key(m); });
     XApplication::setOnFrame([this] { frame(); });
+    XApplication::setOnEnding([this] { rememberPlace(); AppSettings::flush(); });
     XApplication::setOnCloseRequest([this] {
         rememberPlace();
         AppSettings::flush();
