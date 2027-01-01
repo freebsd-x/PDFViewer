@@ -21,6 +21,7 @@
 #include "xkit/print.h"
 #include "xkit/widget.h"
 #include "xkit/xbus_client.h"
+#include "xkit/open_files.h"
 
 #include <algorithm>
 #include <chrono>
@@ -124,6 +125,7 @@ private:
     pdf::Reader reader_{[](std::function<void()> f) { XApplication::post(std::move(f)); }};
     std::shared_ptr<pdf::Book> book_ = std::make_shared<pdf::Book>(reader_);
 
+    OpenFilesNow open_now_;
     std::string path_, name_, password_;
     std::shared_ptr<const std::string> bytes_;
     struct Opening { std::string path, password; std::shared_ptr<const std::string> bytes; bool tried = false; } next_;
@@ -661,7 +663,10 @@ std::shared_ptr<Widget> App::build() {
     empty_box_->setStackAnchor(StackAnchor::Center);
 
     XApplication::setOnShortcut([this](const InputMessage& m) { return key(m); });
-    XApplication::setOnFrame([this] { frame(); });
+    XApplication::setOnFrame([this] {
+        open_now_.say({path_});
+        frame();
+    });
     XApplication::setOnEnding([this] { rememberPlace(); AppSettings::flush(); });
     XApplication::setOnCloseRequest([this] {
         rememberPlace();
